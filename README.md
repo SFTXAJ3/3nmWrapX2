@@ -2,7 +2,7 @@
   <img src="docs/icon.png?v=2" width="120" height="120" alt="3nmWrapX2">
 </p>
 
-<h1 align="center">iDream</h1>
+<h1 align="center">3nmWrapX2</h1>
 
 <p align="center">Full ARM64 macOS emulation and native 3D macOS apps &amp; games on iPad &amp; iPhone — with direct Metal GPU translation, working Apple services, Xcode self-hosting, and portable USB-C SSD plug-and-play.</p>
 <p align="center">Built to turn Apple Silicon iPads and iPhones into a real, standalone desktop environment — no Mac required.</p>
