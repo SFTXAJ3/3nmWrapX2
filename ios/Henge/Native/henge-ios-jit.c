@@ -471,7 +471,7 @@ static HengeDualMapping henge_self_dual_mapping(size_t bytes)
    land in between, which costs nothing until it is touched. It is handed back just before
    the debugger allocates, and the debugger's first-fit allocation takes the hole. */
 #define HENGE_JIT_LOW_LIMIT 0x7000000000ull
-#define HENGE_JIT_HOLD_BYTES ((size_t)7 << 28) /* the largest JITBootstrap.jitBytes (1.75 GB / 1792 MB); smaller regions take part of the hole */
+#define HENGE_JIT_HOLD_BYTES ((size_t)3 << 29) /* the largest JITBootstrap.jitBytes (1.5 GB); a 1 GB region takes part of the hole */
 __attribute__((used, aligned(16384))) static uint8_t g_jit_reserve[HENGE_JIT_HOLD_BYTES + (16u << 10)];
 static bool g_jit_reserve_released;
 
@@ -523,9 +523,9 @@ static HengeDualMapping henge_ios_jit_allocate_real(size_t bytes);
  * Let go when QEMU starts.
  */
 #define HENGE_HIGH_BASE 0x7000000000ull
-#define HENGE_JIT_VIEW_AT 0x7010000000ull
+#define HENGE_JIT_VIEW_AT 0x7A00000000ull
 static const struct { uint64_t at, bytes; } g_high_parts[3] = {
-    {0x7080000000ull, 42ull << 30}, {0x7C00000000ull, 16ull << 30},
+    {0x7000000000ull, 40ull << 30}, {0x7C00000000ull, 16ull << 30},
     {0x7B00000000ull, 4ull << 30}, /* 4 GB-aligned slots for V8's smaller aligned reservations (its TrustedRange) */
 };
 static vm_address_t g_high_hold[3];

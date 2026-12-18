@@ -4,10 +4,8 @@
 #import <QuartzCore/QuartzCore.h>
 #import <objc/message.h>
 #include <dlfcn.h>
-#include <errno.h>
 #include <stdatomic.h>
 #include <string.h>
-#include <unistd.h>
 
 #include "henge-ios-jit.h"
 #include "henge-tl.h"
@@ -135,10 +133,6 @@ static NSArray<NSString *> *arguments_for(NSString *app, NSString *exe) {
             [NSString stringWithFormat:@"--window-size=%d,%d", (int)g_presenter.screen_size.width, (int)g_presenter.screen_size.height],
         ]];
     }
-    if ([app.lastPathComponent rangeOfString:@"Cyberpunk" options:NSCaseInsensitiveSearch].location != NSNotFound ||
-        [exe.lastPathComponent rangeOfString:@"Cyberpunk" options:NSCaseInsensitiveSearch].location != NSNotFound) {
-        [args addObject:@"--launcher-skip"];
-    }
 #if TARGET_OS_OSX
     if (getenv("HENGE_TL_EXTRA_ARGS")) /* the Mac test only: more switches, space-separated */
         for (NSString *a in [@(getenv("HENGE_TL_EXTRA_ARGS")) componentsSeparatedByString:@" "])
@@ -176,18 +170,11 @@ int henge_tl_app_load(const char *app_path, char *err, size_t errlen) {
         host.shim_lookup = shim_lookup;
         host.log = log_line;
         host.soft_missing = 1;
-        host.case_insensitive_fs = 1;
         host.no_processes = 1; /* iOS starts no processes: the app's own programs run inside Henge (below) */
         host.processes_as_threads = 1;
         host.process_started = process_started;
         host.image_linked = image_linked;
-        if ((app_path && strcasestr(app_path, "cyberpunk")) || strcasestr(info.executable, "cyberpunk")) {
-            henge_ios_release_high_hold();
-            host.high_rooms = 0;
-            fprintf(stderr, "henge: tl: released high hold for Cyberpunk (direct kernel mmap)\n");
-        } else {
-            host.high_rooms = henge_ios_take_high_room(host.high_room, host.high_room_bytes); /* Chromium's large reservations */
-        }
+        host.high_rooms = henge_ios_take_high_room(host.high_room, host.high_room_bytes); /* Chromium's large reservations */
         g_presenter.window_changed = window_changed;
         hk_set_presenter(&g_presenter);
 #if !TARGET_OS_OSX
@@ -201,13 +188,6 @@ int henge_tl_app_load(const char *app_path, char *err, size_t errlen) {
 #endif
         atomic_store(&henge_tl_ran, 1);
         henge_tl_mark_ran();
-        NSString *app_dir = [@(app_path) stringByDeletingLastPathComponent];
-        if (app_dir.length > 1) {
-            if (chdir(app_dir.fileSystemRepresentation) == 0)
-                fprintf(stderr, "henge: tl: cwd -> %s\n", app_dir.fileSystemRepresentation);
-            else
-                fprintf(stderr, "henge: tl: chdir(%s) failed: %s\n", app_dir.fileSystemRepresentation, strerror(errno));
-        }
         fprintf(stderr, "henge: tl: loading the app %s\n", info.executable);
         g_exe = tl_load(&host, info.executable, err, errlen);
         if (!g_exe) return -1;
@@ -270,28 +250,12 @@ static void dump_windows(void) {
     }
 }
 
-static NSString *tl_shared_home(void) {
-    NSString *docs = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject;
-    NSString *home = [docs stringByAppendingPathComponent:@"Shared/MacHome"];
-    NSFileManager *fm = [NSFileManager defaultManager];
-    [fm createDirectoryAtPath:[home stringByAppendingPathComponent:@"Documents"] withIntermediateDirectories:YES attributes:nil error:nil];
-    [fm createDirectoryAtPath:[home stringByAppendingPathComponent:@"Library/Application Support"] withIntermediateDirectories:YES attributes:nil error:nil];
-    [fm createDirectoryAtPath:[home stringByAppendingPathComponent:@"Library/Preferences"] withIntermediateDirectories:YES attributes:nil error:nil];
-    return home;
-}
-
 int henge_tl_app_run(void) {
     if (!g_exe) return -1;
-    NSString *home = tl_shared_home();
-    setenv("HOME", home.UTF8String, 1);
-    NSString *tmp = NSTemporaryDirectory();
-    if (tmp.length) setenv("TMPDIR", tmp.UTF8String, 1);
     int argc = (int)g_args.count;
     const char **argv = calloc((size_t)argc + 1, sizeof *argv);
     for (int i = 0; i < argc; i++) argv[i] = strdup(g_args[i].UTF8String);
-    NSString *homeEnv = [@"HOME=" stringByAppendingString:home];
-    NSString *tmpEnv = tmp.length ? [@"TMPDIR=" stringByAppendingString:tmp] : nil;
-    const char *envp[] = {strdup(homeEnv.UTF8String), tmpEnv ? strdup(tmpEnv.UTF8String) : NULL, NULL};
+    const char *envp[] = {NULL};
     if (getenv("HENGE_TL_DUMP"))
         for (int i = 0; i < 2; i++) {
             CFRunLoopTimerRef d = CFRunLoopTimerCreateWithHandler(NULL, CFAbsoluteTimeGetCurrent() + (i ? 40 : 15), 0, 0, 0,
